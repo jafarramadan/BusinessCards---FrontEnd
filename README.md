@@ -1,14 +1,13 @@
 # Business Cards Frontend
 
-A modern Angular application for managing business cards with a beautiful UI.
+Angular application for managing business cards.
 
 ## Features
 
-- 📇 Display business cards in a responsive grid layout
+- 📇 Display business cards
 - ➕ Create new cards via form or file upload (CSV/Excel)
 - 🗑️ Delete cards
 - 📥 Export cards as CSV or XML files
-- 🎨 Modern, beautiful design with gradient backgrounds and animations
 
 ## Setup Instructions
 
@@ -23,7 +22,7 @@ npm install
 
 3. Start the development server:
 ```bash
-npm start
+ng serve
 ```
 
 4. Open your browser and navigate to `http://localhost:4200`
@@ -42,14 +41,13 @@ The application expects the following API endpoints:
 **Create Card (POST /cards):**
 ```json
 {
-  "name": "John Doe",
-  "title": "Software Engineer",
-  "company": "Tech Corp",
-  "email": "john@example.com",
-  "phone": "+1 234 567 8900",
-  "address": "123 Main St",
-  "website": "www.example.com",
-  "notes": "Some notes"
+  "name": "",
+  "gender": "",
+  "date of birth": "",
+  "email": "",
+  "phone": "",
+  "address": "",
+  "image": ""
 }
 ```
 
@@ -60,31 +58,10 @@ The application expects the following API endpoints:
 ## File Format for Upload
 
 The CSV or Excel file should contain the following columns:
-- Name (required)
-- Title
-- Company
+- Name 
+- Gender
+- Dateofbirth
 - Email
 - Phone
 - Address
-- Website
-- Notes
-
-## Project Structure
-
-```
-src/
-├── app/
-│   ├── models/
-│   │   └── business-card.model.ts    # Business card interface
-│   ├── services/
-│   │   └── business-card.service.ts  # API service
-│   ├── app.component.ts              # Main component
-│   ├── app.component.html            # Main template
-│   └── app.component.css             # Component styles
-├── styles.css                        # Global styles
-└── main.ts                           # Application entry point
-```
-
-## Development
-
-This project was built with Angular 17 using standalone components. The application is a single-page application with all functionality in one component for simplicity.
+- Image
