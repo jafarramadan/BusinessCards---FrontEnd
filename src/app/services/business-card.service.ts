@@ -7,7 +7,7 @@ import { CardFilterDto } from '../models/card-filter.model';
   providedIn: 'root'
 })
 export class BusinessCardService {
-  private apiUrl = 'https://localhost:7036/api/Card';
+  private apiUrl = 'https://localhost:7291/api/Card';
   constructor(private http: HttpClient) {}
   getAllCards(filter?: CardFilterDto): Observable<BusinessCard[]> {
     let params = new HttpParams();

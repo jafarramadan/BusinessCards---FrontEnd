@@ -17,6 +17,8 @@ export class AppComponent implements OnInit, OnDestroy {
   showDropdown = false;
   showTemplatesDropdown = false;
   showUploadModal = false;
+  showCreatePreviewModal = false;
+  showUploadPreviewModal = false;
   showDeleteModal = false;
   showFilterModal = false;
   selectedFile: File | null = null;
@@ -35,6 +37,10 @@ export class AppComponent implements OnInit, OnDestroy {
   selectedPhotoFile: File | null = null;
   photoPreview: string | null = null;
   formSubmitted = false;
+  previewCard: BusinessCard | null = null;
+  previewImportedCards: BusinessCard[] = [];
+  createErrorMessage: string | null = null;
+  uploadErrorMessage: string | null = null;
   private clickHandler?: (event: MouseEvent) => void;
   constructor(private cardService: BusinessCardService) {}
   ngOnInit(): void {
@@ -93,6 +99,7 @@ export class AppComponent implements OnInit, OnDestroy {
   closeUploadModal(): void {
     this.showUploadModal = false;
     this.selectedFile = null;
+    this.uploadErrorMessage = null;
   }
   resetForm(): void {
     this.newCard = {
@@ -107,6 +114,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.selectedPhotoFile = null;
     this.photoPreview = null;
     this.formSubmitted = false;
+    this.createErrorMessage = null;
   }
   onPhotoSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -124,6 +132,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   onSubmit(form: any): void {
     this.formSubmitted = true;
+    this.handleCreateFlow(form, false);
+  }
+  createWithoutPreview(form: any): void {
+    this.formSubmitted = true;
+    this.handleCreateFlow(form, true);
+  }
+  private handleCreateFlow(form: any, bypassPreview: boolean): void {
     if (form.invalid) {
       Object.keys(form.controls).forEach(key => {
         form.controls[key].markAsTouched();
@@ -149,12 +164,19 @@ export class AppComponent implements OnInit, OnDestroy {
         if (e.target?.result) {
           const base64 = e.target.result as string;
           this.newCard.image = base64.includes(',') ? base64.split(',')[1] : base64;
-          this.createCard();
+          this.completeCreateFlow(bypassPreview);
         }
       };
       reader.readAsDataURL(this.selectedPhotoFile);
     } else {
+      this.completeCreateFlow(bypassPreview);
+    }
+  }
+  private completeCreateFlow(bypassPreview: boolean): void {
+    if (bypassPreview) {
       this.createCard();
+    } else {
+      this.openCreatePreview();
     }
   }
   private createCard(): void {
@@ -162,73 +184,210 @@ export class AppComponent implements OnInit, OnDestroy {
       next: () => {
         this.loadCards();
         this.closeModal();
+        this.closeCreatePreviewModal();
+        this.createErrorMessage = null;
       },
       error: (err) => {
+        let errorMessage = 'Error creating card. Please try again.';
         if (err.status === 0) {
-          setTimeout(() => {
-            this.loadCards();
-            this.closeModal();
-            alert('Card might have been created. Please refresh if it does not appear.');
-          }, 500);
-        } else {
-          let errorMessage = 'Error creating card. Please try again.';
-          if (err.error) {
-            if (typeof err.error === 'string') {
-              errorMessage = err.error;
-            } else if (err.error.message) {
-              errorMessage = err.error.message;
-            } else if (err.error.title) {
-              errorMessage = err.error.title;
-            }
-          } else if (err.message) {
-            errorMessage = err.message;
+          errorMessage = 'Network error: Could not connect to the server. The card may not have been saved.';
+        } else if (err.error) {
+          if (typeof err.error === 'string') {
+            errorMessage = err.error;
+          } else if (err.error.message) {
+            errorMessage = err.error.message;
+          } else if (err.error.title) {
+            errorMessage = err.error.title;
+          } else if (err.error.errors) {
+            const errors = err.error.errors;
+            const errorMessages = Object.keys(errors).map(key =>
+              `${key}: ${Array.isArray(errors[key]) ? errors[key].join(', ') : errors[key]}`
+            );
+            errorMessage = errorMessages.join('; ');
           }
-          alert(`Error: ${errorMessage}`);
+        } else if (err.message) {
+          errorMessage = err.message;
         }
+        this.createErrorMessage = 'Error in create/import card(s).';
+        console.error('Create card failed:', errorMessage, err);
       }
     });
+  }
+  openCreatePreview(): void {
+    this.previewCard = { ...this.newCard };
+    this.showCreatePreviewModal = true;
+    this.createErrorMessage = null;
+  }
+  closeCreatePreviewModal(): void {
+    this.showCreatePreviewModal = false;
+    this.previewCard = null;
+    this.createErrorMessage = null;
+  }
+  confirmCreateFromPreview(): void {
+    this.createErrorMessage = null;
+    this.createCard();
   }
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
       this.selectedFile = input.files[0];
+      this.uploadErrorMessage = null;
     }
   }
-  uploadFile(): void {
+  previewUpload(): void {
     if (!this.selectedFile) {
-      alert('Please select a file');
+      this.uploadErrorMessage = 'Please select a file to preview.';
       return;
     }
     const fileExtension = this.selectedFile.name.split('.').pop()?.toLowerCase();
     if (fileExtension !== 'csv' && fileExtension !== 'xml') {
-      alert('Please select a CSV or XML file');
+      this.uploadErrorMessage = 'Please select a CSV or XML file.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = reader.result as string;
+        if (fileExtension === 'csv') {
+          this.previewImportedCards = this.parseCSV(text);
+        } else {
+          this.previewImportedCards = this.parseXML(text);
+        }
+        if (!this.previewImportedCards || this.previewImportedCards.length === 0) {
+          this.uploadErrorMessage = 'No valid records found in the file.';
+          return;
+        }
+        this.showUploadPreviewModal = true;
+        this.uploadErrorMessage = null;
+      } catch (e) {
+        this.uploadErrorMessage = 'Failed to parse the selected file.';
+      }
+    };
+    reader.readAsText(this.selectedFile);
+  }
+  uploadFile(): void {
+    this.uploadErrorMessage = null;
+    if (!this.selectedFile) {
+      this.uploadErrorMessage = 'Please select a file to upload.';
+      return;
+    }
+    const fileExtension = this.selectedFile.name.split('.').pop()?.toLowerCase();
+    if (fileExtension !== 'csv' && fileExtension !== 'xml') {
+      this.uploadErrorMessage = 'Please select a CSV or XML file.';
       return;
     }
     this.cardService.uploadCardsFromFile(this.selectedFile).subscribe({
       next: () => {
         this.loadCards();
         this.closeUploadModal();
+        this.closeUploadPreviewModal();
+        this.uploadErrorMessage = null;
       },
       error: (err) => {
+        let errorMessage = 'Error uploading file.';
         if (err.status === 0 || !err.status) {
-          alert('Network error: Could not connect to the server.');
-        } else {
-          let errorMessage = 'Error uploading file.';
-          if (err.error) {
-            if (typeof err.error === 'string') {
-              errorMessage = err.error;
-            } else if (err.error.message) {
-              errorMessage = err.error.message;
-            } else if (err.error.title) {
-              errorMessage = err.error.title;
-            }
-          } else if (err.message) {
-            errorMessage = err.message;
+          errorMessage = 'Network error: Could not connect to the server.';
+        } else if (err.error) {
+          if (typeof err.error === 'string') {
+            errorMessage = err.error;
+          } else if (err.error.message) {
+            errorMessage = err.error.message;
+          } else if (err.error.title) {
+            errorMessage = err.error.title;
+          } else if (err.error.errors) {
+            const errors = err.error.errors;
+            const errorMessages = Object.keys(errors).map(key =>
+              `${key}: ${Array.isArray(errors[key]) ? errors[key].join(', ') : errors[key]}`
+            );
+            errorMessage = errorMessages.join('; ');
           }
-          alert(`Error: ${errorMessage}`);
+        } else if (err.message) {
+          errorMessage = err.message;
         }
+        this.uploadErrorMessage = 'Error in create/import card(s).';
+        console.error('Upload cards failed:', errorMessage, err);
       }
     });
+  }
+  closeUploadPreviewModal(): void {
+    this.showUploadPreviewModal = false;
+    this.previewImportedCards = [];
+    this.uploadErrorMessage = null;
+  }
+  private normalizeHeader(header: string): string {
+    return header.trim().toLowerCase();
+  }
+  private parseCSV(content: string): BusinessCard[] {
+    const lines = content.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length === 0) return [];
+    const rawHeaders = lines[0].split(',').map(h => h.replace(/^\"|\"$/g, ''));
+    const headerMap: { [key: string]: number } = {};
+    rawHeaders.forEach((h, idx) => headerMap[this.normalizeHeader(h)] = idx);
+    const read = (row: string[]): string => (value => value ? value.replace(/^\"|\"$/g, '').trim() : '')(row as unknown as string);
+    const cards: BusinessCard[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const row = this.splitCsvLine(lines[i]);
+      const get = (key: string) => {
+        const idx = headerMap[this.normalizeHeader(key)] ?? headerMap[key.toLowerCase()];
+        return idx !== undefined && row[idx] !== undefined ? row[idx].replace(/^\"|\"$/g, '').trim() : '';
+      };
+      const card: BusinessCard = {
+        name: get('name') || get('Name'),
+        gender: get('gender') || get('Gender'),
+        dateOfBirth: get('dateofbirth') || get('DateOfBirth') || get('dob'),
+        email: get('email') || get('Email'),
+        phone: get('phone') || get('Phone'),
+        address: get('address') || get('Address'),
+        image: get('image') || get('Image')
+      } as BusinessCard;
+      if (card.name || card.email || card.phone) {
+        cards.push(card);
+      }
+    }
+    return cards;
+  }
+  private splitCsvLine(line: string): string[] {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === ',' && !inQuotes) {
+        result.push(current);
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    result.push(current);
+    return result;
+  }
+  private parseXML(content: string): BusinessCard[] {
+    const parser = new DOMParser();
+    const xml = parser.parseFromString(content, 'application/xml');
+    const errorNode = xml.querySelector('parsererror');
+    if (errorNode) return [];
+    const nodes = Array.from(xml.querySelectorAll('businessCard, businesscard'));
+    const cards: BusinessCard[] = nodes.map(node => {
+      const get = (tag: string) => node.querySelector(tag)?.textContent?.trim() || '';
+      return {
+        name: get('name') || get('Name'),
+        gender: get('gender') || get('Gender'),
+        dateOfBirth: get('dateOfBirth') || get('DateOfBirth') || get('dob') || get('Dob'),
+        email: get('email') || get('Email'),
+        phone: get('phone') || get('Phone'),
+        address: get('address') || get('Address'),
+        image: get('image') || get('Image')
+      } as BusinessCard;
+    }).filter(c => c.name || c.email || c.phone);
+    return cards;
   }
   deleteCard(id: number | undefined): void {
     if (!id) return;

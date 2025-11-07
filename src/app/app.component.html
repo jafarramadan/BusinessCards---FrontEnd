@@ -110,7 +110,6 @@
           <option value="">Select Gender</option>
           <option value="Male">Male</option>
           <option value="Female">Female</option>
-          <option value="Other">Other</option>
         </select>
         <div class="error-message" *ngIf="genderInput.invalid && (genderInput.touched || formSubmitted)">
           Gender is required
@@ -153,9 +152,59 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-secondary" (click)="closeModal()">Cancel</button>
-        <button type="submit" class="btn-submit" [disabled]="cardForm.invalid">Create Card</button>
+        <button type="submit" class="btn-secondary" [disabled]="cardForm.invalid">Preview</button>
+        <button type="button" class="btn-submit" (click)="createWithoutPreview(cardForm)" [disabled]="cardForm.invalid">
+          Create Card
+        </button>
       </div>
     </form>
+  </div>
+</div>
+<div class="modal-overlay" *ngIf="showCreatePreviewModal" (click)="closeCreatePreviewModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Preview Business Card</h2>
+      <button class="close-btn" (click)="closeCreatePreviewModal()">×</button>
+    </div>
+    <div class="error-banner" *ngIf="createErrorMessage">
+      {{ createErrorMessage }}
+    </div>
+    <div class="card-preview">
+      <div class="card-header">
+        <div class="card-photo-container" *ngIf="previewCard && getPhotoUrl(previewCard)">
+          <img [src]="getPhotoUrl(previewCard)!" alt="Photo" class="card-photo">
+        </div>
+        <div class="card-header-info">
+          <div class="card-name">{{ previewCard?.name }}</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="card-field" *ngIf="previewCard?.gender">
+          <span class="card-field-icon">👤</span>
+          <span class="card-field-value">{{ previewCard?.gender }}</span>
+        </div>
+        <div class="card-field" *ngIf="previewCard?.dateOfBirth">
+          <span class="card-field-icon">📅</span>
+          <span class="card-field-value">{{ formatDate(previewCard?.dateOfBirth!) }}</span>
+        </div>
+        <div class="card-field" *ngIf="previewCard?.email">
+          <span class="card-field-icon">✉️</span>
+          <span class="card-field-value">{{ previewCard?.email }}</span>
+        </div>
+        <div class="card-field" *ngIf="previewCard?.phone">
+          <span class="card-field-icon">📞</span>
+          <span class="card-field-value">{{ previewCard?.phone }}</span>
+        </div>
+        <div class="card-field" *ngIf="previewCard?.address">
+          <span class="card-field-icon">📍</span>
+          <span class="card-field-value">{{ previewCard?.address }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="closeCreatePreviewModal()">Back</button>
+      <button type="button" class="btn-submit" (click)="confirmCreateFromPreview()">Confirm & Save</button>
+    </div>
   </div>
 </div>
 <div class="modal-overlay" *ngIf="showUploadModal" (click)="closeUploadModal()">
@@ -172,11 +221,59 @@
       </div>
       <div class="file-upload-hint">CSV or XML files only</div>
     </div>
+    <div class="error-banner" *ngIf="uploadErrorMessage">
+      {{ uploadErrorMessage }}
+    </div>
     <div class="modal-actions">
       <button type="button" class="btn-secondary" (click)="closeUploadModal()">Cancel</button>
-      <button type="button" class="btn-submit" (click)="uploadFile()" [disabled]="!selectedFile">
-        Upload
-      </button>
+      <button type="button" class="btn-secondary" (click)="previewUpload()" [disabled]="!selectedFile">Preview</button>
+      <button type="button" class="btn-submit" (click)="uploadFile()" [disabled]="!selectedFile">Import Cards</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" *ngIf="showUploadPreviewModal" (click)="closeUploadPreviewModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Preview Imported Cards</h2>
+      <button class="close-btn" (click)="closeUploadPreviewModal()">×</button>
+    </div>
+    <div class="error-banner" *ngIf="uploadErrorMessage">
+      {{ uploadErrorMessage }}
+    </div>
+    <div class="table-wrapper" *ngIf="previewImportedCards && previewImportedCards.length > 0">
+      <table class="preview-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Gender</th>
+            <th>Date of Birth</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Address</th>
+            <th>Photo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of previewImportedCards">
+            <td>{{ c.name }}</td>
+            <td>{{ c.gender }}</td>
+            <td>{{ formatDate(c.dateOfBirth || '') }}</td>
+            <td>{{ c.email }}</td>
+            <td>{{ c.phone }}</td>
+            <td>{{ c.address }}</td>
+            <td>
+              <ng-container *ngIf="getPhotoUrl(c) as previewPhoto; else noPreviewPhoto">
+                <img [src]="previewPhoto" alt="Photo" class="preview-thumbnail">
+              </ng-container>
+              <ng-template #noPreviewPhoto>—</ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" (click)="closeUploadPreviewModal()">Back</button>
+      <button type="button" class="btn-submit" (click)="uploadFile()">Confirm & Upload</button>
     </div>
   </div>
 </div>
@@ -210,7 +307,6 @@
           <option value="">Select Gender</option>
           <option value="Male">Male</option>
           <option value="Female">Female</option>
-          <option value="Other">Other</option>
         </select>
       </div>
       <div class="form-group">
