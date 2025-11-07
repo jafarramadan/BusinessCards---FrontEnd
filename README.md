@@ -16,11 +16,7 @@ Angular application for managing business cards.
 npm install
 ```
 
-2. Configure the backend API endpoint:
-   - Open `src/app/services/business-card.service.ts`
-   - Replace `YOUR_BACKEND_API_URL` with your actual backend API URL
-
-3. Start the development server:
+2. Start the development server:
 ```bash
 ng serve
 ```
