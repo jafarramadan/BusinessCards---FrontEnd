@@ -4,7 +4,7 @@ Angular application for managing business cards.
 
 ## Features
 
-- 📇 Display business cards
+- 📇 Display and filter business cards
 - ➕ Create new cards via form or file upload (CSV/Excel)
 - 🗑️ Delete cards
 - 📥 Export cards as CSV or XML files
@@ -28,7 +28,7 @@ ng serve
 The application expects the following API endpoints:
 
 - `GET /cards` - Get all business cards
-- `POST /cards` - Create a new business card
+- `POST /cards` - Create or import a new business card
 - `DELETE /cards/:id` - Delete a business card
 - `POST /cards/upload` - Upload CSV/Excel file with multiple cards
 
